@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="x-ogp-key" content="955b3319-da54-4f51-b86f-4727ab509997" id="ogp-key-meta" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Quantum Tadpole Echo</title>
+<!-- play.fun / Open Game Protocol SDK -->
+<script src="https://cdn.opengameprotocol.com/sdk/latest/sdk.js" onerror="console.warn('[OGP] SDK CDN unavailable – running in standalone mode')"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #04000f;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  overflow: hidden;
+  font-family: 'Share Tech Mono', monospace;
+}
+
+#game-container {
+  position: relative;
+  width: 480px;
+  height: 720px;
+  flex-shrink: 0;
+}
+
+#game-canvas {
+  display: block;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px rgba(180, 80, 255, 0.2),
+    0 0 40px rgba(140, 40, 255, 0.25),
+    0 0 100px rgba(80, 0, 180, 0.15);
+}
+
+/* HUD */
+#ui-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+#score-panel {
+  position: absolute;
+  top: 16px; left: 18px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+
+#coins-panel {
+  position: absolute;
+  top: 16px; right: 18px;
+  text-align: right;
+  display: flex; flex-direction: column; gap: 2px;
+}
+
+.hud-label {
+  font-family: 'Orbitron', monospace;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: rgba(200, 140, 255, 0.55);
+  text-transform: uppercase;
+}
+
+.hud-value {
+  font-family: 'Orbitron', monospace;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1;
+  color: #d966ff;
+  text-shadow: 0 0 18px rgba(200, 80, 255, 0.9), 0 0 40px rgba(160, 40, 255, 0.4);
+}
+
+.hud-value.gold {
+  color: #ffdc5e;
+  text-shadow: 0 0 18px rgba(255, 200, 50, 0.85), 0 0 40px rgba(255, 160, 0, 0.4);
+}
+
+#multiplier-wrap {
+  position: absolute;
+  bottom: 10px; left: 18px; right: 18px;
+}
+
+#multiplier-label {
+  font-family: 'Orbitron', monospace;
+  font-size: 8px;
+  letter-spacing: 3px;
+  color: rgba(200,140,255,0.4);
+  margin-bottom: 4px;
+  text-align: center;
+}
+
+#multiplier-bar {
+  height: 3px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+#multiplier-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #b44dff, #ff4dca, #ffdc5e);
+  border-radius: 2px;
+  transition: width 0.2s ease;
+  box-shadow: 0 0 8px rgba(180, 80, 255, 0.8);
+}
+
+#mult-val {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  color: rgba(220,160,255,0.7);
+  text-align: center;
+  margin-top: 3px;
+  letter-spacing: 1px;
+}
+
+/* Screens */
+.screen-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  background: rgba(4, 0, 15, 0.93);
+  backdrop-filter: blur(6px);
+  transition: opacity 0.35s ease;
+  pointer-events: all;
+}
+
+.screen-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.screen-eyebrow {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  letter-spacing: 5px;
+  color: rgba(180, 80, 255, 0.5);
+  margin-bottom: 10px;
+  text-transform: uppercase;
+}
+
+.screen-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 38px;
+  font-weight: 900;
+  color: #fff;
+  text-align: center;
+  line-height: 1.05;
+  text-shadow: 0 0 30px rgba(180,80,255,0.7), 0 0 60px rgba(120,0,255,0.4);
+  margin-bottom: 10px;
+}
+
+.screen-sub {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  color: rgba(200, 160, 255, 0.45);
+  text-align: center;
+  max-width: 290px;
+  line-height: 1.8;
+  margin-bottom: 36px;
+}
+
+.play-btn {
+  font-family: 'Orbitron', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: #04000f;
+  background: linear-gradient(135deg, #c640ff, #7b2fff, #ff4dca);
+  border: none;
+  padding: 15px 44px;
+  cursor: pointer;
+  text-transform: uppercase;
+  clip-path: polygon(10px 0%, 100% 0%, calc(100% - 10px) 100%, 0% 100%);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.play-btn:hover  { transform: scale(1.06); box-shadow: 0 0 30px rgba(180,80,255,0.7); }
+.play-btn:active { transform: scale(0.97); }
+
+.stats-row {
+  display: flex;
+  gap: 32px;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.stat-block { text-align: center; }
+
+.stat-val {
+  font-family: 'Orbitron', monospace;
+  font-size: 26px;
+  font-weight: 900;
+  color: #d966ff;
+  text-shadow: 0 0 14px rgba(180,80,255,0.7);
+}
+
+.stat-val.gold { color: #ffdc5e; text-shadow: 0 0 14px rgba(255,200,50,0.7); }
+
+.stat-lbl {
+  font-size: 9px;
+  color: rgba(200,160,255,0.38);
+  letter-spacing: 2px;
+  margin-top: 4px;
+}
+
+.vdivider { width: 1px; height: 40px; background: rgba(180,80,255,0.2); }
+
+.formula-text {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  color: rgba(200,160,255,0.4);
+  margin-bottom: 28px;
+  letter-spacing: 1px;
+}
+
+#ripple-hint {
+  position: absolute;
+  bottom: 38px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: rgba(180,80,255,0.3);
+  letter-spacing: 2px;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 5;
+}
+</style>
+</head>
+<body>
+<div id="game-container">
+  <canvas id="game-canvas"></canvas>
+
+  <div id="ui-overlay">
+    <div id="score-panel">
+      <div class="hud-label">Score</div>
+      <div class="hud-value" id="score-val">0</div>
+    </div>
+    <div id="coins-panel">
+      <div class="hud-label">Playcoins</div>
+      <div class="hud-value gold" id="coins-val">0</div>
+    </div>
+    <div id="multiplier-wrap">
+      <div id="multiplier-label">STREAK MULTIPLIER</div>
+      <div id="multiplier-bar"><div id="multiplier-fill"></div></div>
+      <div id="mult-val">x1.0</div>
+    </div>
+  </div>
+
+  <div id="title-screen" class="screen-overlay">
+    <div class="screen-eyebrow">Hyper-Casual · Quantum Edition</div>
+    <div class="screen-title">QUANTUM<br>TADPOLE<br>ECHO</div>
+    <div class="screen-sub">
+      Leap between soundwave lily pads.<br>
+      Tap empty water to ripple new pads.<br>
+      Dodge the light-predators.
+    </div>
+    <button class="play-btn" id="start-btn">INITIATE LEAP</button>
+  </div>
+
+  <div id="gameover-screen" class="screen-overlay hidden">
+    <div class="screen-eyebrow">Quantum Collapse</div>
+    <div class="screen-title" style="font-size:30px;margin-bottom:24px">DECOHERENCE</div>
+    <div class="stats-row">
+      <div class="stat-block">
+        <div class="stat-val" id="final-score">0</div>
+        <div class="stat-lbl">SCORE</div>
+      </div>
+      <div class="vdivider"></div>
+      <div class="stat-block">
+        <div class="stat-val gold" id="final-coins">0</div>
+        <div class="stat-lbl">PLAYCOINS</div>
+      </div>
+      <div class="vdivider"></div>
+      <div class="stat-block">
+        <div class="stat-val" id="final-best">0</div>
+        <div class="stat-lbl">BEST</div>
+      </div>
+    </div>
+    <div class="formula-text" id="coin-formula">- x - = - playcoins</div>
+    <button class="play-btn" id="retry-btn">REENTER POND</button>
+  </div>
+
+  <div id="ripple-hint">TAP WATER = NEW PAD &nbsp;|&nbsp; TAP NEAR PAD = LEAP</div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  GLOBAL STATE
+// ═══════════════════════════════════════════════════════
+const GS = {
+  score:      0,
+  multiplier: 1.0,
+  streak:     0,
+  best:       parseInt(localStorage.getItem('qte_best')  || '0'),
+};
+
+function updateHUD() {
+  document.getElementById('score-val').textContent = GS.score;
+  document.getElementById('coins-val').textContent = Math.floor(GS.score * GS.multiplier);
+  const pct = Math.min(((GS.multiplier - 1) / 4) * 100, 100);
+  document.getElementById('multiplier-fill').style.width = pct + '%';
+  document.getElementById('mult-val').textContent = 'x' + GS.multiplier.toFixed(1);
+  if (typeof maybeSendScoreUpdate === 'function') maybeSendScoreUpdate();
+}
+
+// ═══════════════════════════════════════════════════════
+//  SCENE
+// ═══════════════════════════════════════════════════════
+class PondScene extends Phaser.Scene {
+  constructor() { super({ key: 'PondScene' }); }
+
+  create() {
+    this.W = this.scale.width;
+    this.H = this.scale.height;
+
+    // Reset global state
+    GS.score      = 0;
+    GS.multiplier = 1.0;
+    GS.streak     = 0;
+    updateHUD();
+
+    // Local state
+    this.elapsed      = 0;
+    this.waveT        = 0;
+    this.alive        = true;
+    this.scoreTimer   = 0;
+    this.padTimer     = 0;
+    this.predTimer    = 0;
+    this.predInterval = 4200;
+    this.leaping      = false;
+    this.leapProgress = 0;
+    this.leapDuration = 310;
+    this.leapTarget   = null;
+    this.leapSX = 0; this.leapSY = 0;
+    this.leapCooldown = 0;
+    this.tadGlow      = 1;
+    this.qFlash       = 0;
+
+    // Graphics layers
+    this.bgGfx  = this.add.graphics();
+    this.padGfx = this.add.graphics();
+    this.fxGfx  = this.add.graphics();
+    this.entGfx = this.add.graphics();
+
+    this.drawBG();
+
+    // Object pools
+    this.pads      = [];
+    this.predators = [];
+    this.ripples   = [];
+    this.particles = [];
+    this.trail     = [];
+
+    // Spawn starting pads (long-lived)
+    this.spawnInitialPads();
+
+    // Tadpole starts on first pad
+    this.onPad   = this.pads[0];
+    this.tadX    = this.onPad.x;
+    this.tadY    = this.onPad.y;
+    this.tadRot  = 0;
+
+    // First predator after a grace period
+    this.time.delayedCall(3000, () => { if (this.alive) this.spawnPredator(); });
+
+    // Pointer input
+    this.input.on('pointerdown', this.handleTap, this);
+  }
+
+  // ── Static BG ─────────────────────────────────
+  drawBG() {
+    const g = this.bgGfx, W = this.W, H = this.H;
+    // Gradient bands
+    const STEPS = 24;
+    for (let i = 0; i < STEPS; i++) {
+      const t  = i / (STEPS - 1);
+      const r  = Math.round(4  + 8  * t);
+      const gv = Math.round(0);
+      const b  = Math.round(15 + 18 * t);
+      g.fillStyle((r << 16) | (gv << 8) | b, 1);
+      g.fillRect(0, (i / STEPS) * H, W, Math.ceil(H / STEPS) + 1);
+    }
+    // Grid
+    g.lineStyle(1, 0x220044, 0.22);
+    for (let x = 0; x <= W; x += 48) g.lineBetween(x, 0, x, H);
+    for (let y = 0; y <= H; y += 48) g.lineBetween(0, y, W, y);
+    // Central ambient
+    g.fillStyle(0x550099, 0.03);
+    g.fillCircle(W / 2, H / 2, 260);
+    g.fillStyle(0x330066, 0.04);
+    g.fillCircle(W / 2, H * 0.75, 200);
+  }
+
+  // ── Pad factory ────────────────────────────────
+  spawnInitialPads() {
+    const W = this.W, H = this.H;
+    [
+      { x: W/2,       y: H - 110 },
+      { x: W/2 - 95,  y: H - 230 },
+      { x: W/2 + 105, y: H - 340 },
+      { x: W/2 - 75,  y: H - 455 },
+      { x: W/2 + 65,  y: H - 565 },
+      { x: W/2 - 25,  y: 90 },
+    ].forEach(p => this.addPad(p.x, p.y, true));
+  }
+
+  addPad(x, y, starter = false) {
+    const maxLife = starter ? 20000 : 6500 + Math.random() * 4500;
+    this.pads.push({
+      x, y,
+      R:         36,
+      life:      maxLife,
+      maxLife,
+      wPhase:    Math.random() * Math.PI * 2,
+      wFreq:     1.1 + Math.random() * 0.9,
+      pulseT:    Math.random() * Math.PI * 2,
+      spawnA:    0,   // 0 → 1
+    });
+  }
+
+  // ── Predator factory ───────────────────────────
+  spawnPredator() {
+    const W = this.W, H = this.H;
+    const left  = Math.random() < 0.5;
+    const speed = 1.5 + GS.score * 0.004;
+    this.predators.push({
+      x:      left ? -38 : W + 38,
+      y:      55 + Math.random() * (H - 130),
+      vx:     left ? speed : -speed,
+      vy:     (Math.random() - 0.5) * 1.1,
+      R:      19,
+      phase:  Math.random() * Math.PI * 2,
+      pulseT: Math.random() * Math.PI * 2,
+    });
+  }
+
+  // ── FX helpers ─────────────────────────────────
+  ripple(x, y, col, maxR, spd = 2.2) {
+    this.ripples.push({ x, y, r: 3, maxR, col, spd, alpha: 1 });
+  }
+
+  burst(x, y, col, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 0.9 + Math.random() * 3;
+      this.particles.push({
+        x, y,
+        vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        col,
+        r:    1.5 + Math.random() * 2.5,
+        life: 1.0,
+      });
+    }
+  }
+
+  // ── Input ──────────────────────────────────────
+  handleTap(ptr) {
+    if (!this.alive) return;
+    const px = ptr.x, py = ptr.y;
+
+    // Find closest pad within tap radius
+    let best = null, bestD = Infinity;
+    for (const pad of this.pads) {
+      if (pad === this.onPad) continue;
+      const d = Phaser.Math.Distance.Between(px, py, pad.x, pad.y);
+      if (d < 85 && d < bestD) { bestD = d; best = pad; }
+    }
+
+    if (best && !this.leaping && this.leapCooldown <= 0) {
+      this.doLeap(best);
+    } else if (!best) {
+      // Spawn new pad clamped to safe area
+      const cx = Phaser.Math.Clamp(px, 52, this.W - 52);
+      const cy = Phaser.Math.Clamp(py, 52, this.H - 52);
+      this.addPad(cx, cy, false);
+      this.ripple(cx, cy, 0xb44dff, 58, 2.5);
+      this.burst(cx, cy, 0xb44dff, 7);
+    }
+  }
+
+  doLeap(target) {
+    this.leaping      = true;
+    this.leapTarget   = target;
+    this.leapSX       = this.tadX;
+    this.leapSY       = this.tadY;
+    this.leapProgress = 0;
+    this.qFlash       = 1;
+  }
+
+  // ── Update ─────────────────────────────────────
+  update(time, delta) {
+    if (!this.alive) return;
+    const dt = Math.min(delta, 50);
+
+    this.elapsed  += dt;
+    this.waveT    += dt * 0.0018;
+
+    // Score tick
+    this.scoreTimer += dt;
+    if (this.scoreTimer >= 360) {
+      this.scoreTimer = 0;
+      GS.score++;
+      updateHUD();
+    }
+
+    // Predator spawn
+    this.predTimer += dt;
+    if (this.predTimer >= this.predInterval) {
+      this.predTimer    = 0;
+      this.predInterval = Math.max(1300, 4200 - GS.score * 7);
+      this.spawnPredator();
+    }
+
+    // Leap animation
+    if (this.leaping) {
+      this.leapProgress += dt / this.leapDuration;
+      if (this.leapProgress >= 1) {
+        // Land
+        this.leaping   = false;
+        this.tadX      = this.leapTarget.x;
+        this.tadY      = this.leapTarget.y;
+        this.onPad     = this.leapTarget;
+        this.leapCooldown = 130;
+
+        GS.streak++;
+        GS.score      += 5 + Math.min(GS.streak, 12);
+        GS.multiplier  = Math.min(1 + Math.floor(GS.streak / 3) * 0.5, 5.0);
+
+        this.ripple(this.tadX, this.tadY, 0xd966ff, 50, 2.3);
+        this.burst(this.tadX, this.tadY, 0xff4dca, 11);
+        updateHUD();
+      } else {
+        const t  = this.easeOut(this.leapProgress);
+        const arc = -88 - Math.abs(this.leapTarget.y - this.leapSY) * 0.15;
+        this.tadX = this.leapSX + (this.leapTarget.x - this.leapSX) * t;
+        this.tadY = this.leapSY + (this.leapTarget.y - this.leapSY) * t
+                    + arc * Math.sin(Math.PI * this.leapProgress);
+        this.tadRot = Math.atan2(
+          this.leapTarget.y - this.leapSY,
+          this.leapTarget.x - this.leapSX
+        );
+        if (Math.random() < 0.4)
+          this.trail.push({ x: this.tadX, y: this.tadY, alpha: 0.65, r: 9 });
+      }
+    } else {
+      this.leapCooldown = Math.max(0, this.leapCooldown - dt);
+    }
+
+    // Pad lifecycle
+    this.padTimer += dt;
+    if (this.padTimer >= Math.max(950, 2700 - GS.score * 5)) {
+      this.padTimer = 0;
+      const mg = 55;
+      this.addPad(
+        mg + Math.random() * (this.W - mg * 2),
+        mg + Math.random() * (this.H - mg * 2)
+      );
+    }
+    for (let i = this.pads.length - 1; i >= 0; i--) {
+      const p = this.pads[i];
+      p.life  -= dt;
+      p.spawnA = Math.min(p.spawnA + dt * 0.004, 1);
+      p.pulseT += dt * 0.0028;
+      if (p.life <= 0) {
+        if (p === this.onPad) { this.die(); return; }
+        this.pads.splice(i, 1);
+      }
+    }
+
+    // Predator movement & collision
+    for (let i = this.predators.length - 1; i >= 0; i--) {
+      const p = this.predators[i];
+      p.x      += p.vx;
+      p.vy     += (Math.random() - 0.5) * 0.065;
+      p.vy      = Phaser.Math.Clamp(p.vy, -1.9, 1.9);
+      p.y      += p.vy;
+      p.phase  += 0.058;
+      p.pulseT += 0.048;
+      if (p.x < -95 || p.x > this.W + 95) { this.predators.splice(i, 1); continue; }
+      if (Phaser.Math.Distance.Between(p.x, p.y, this.tadX, this.tadY) < p.R + 10) {
+        this.die(); return;
+      }
+    }
+
+    // Ripples
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const r  = this.ripples[i];
+      r.r     += r.spd;
+      r.alpha  = 1 - r.r / r.maxR;
+      if (r.alpha <= 0) this.ripples.splice(i, 1);
+    }
+
+    // Particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p  = this.particles[i];
+      p.x     += p.vx; p.y += p.vy;
+      p.vx    *= 0.93; p.vy *= 0.93;
+      p.life  -= dt * 0.0014;
+      if (p.life <= 0) this.particles.splice(i, 1);
+    }
+
+    // Trail
+    for (let i = this.trail.length - 1; i >= 0; i--) {
+      this.trail[i].alpha -= 0.03;
+      this.trail[i].r     *= 0.97;
+      if (this.trail[i].alpha <= 0) this.trail.splice(i, 1);
+    }
+
+    this.qFlash  = Math.max(0, this.qFlash  - dt * 0.004);
+    this.tadGlow = 0.7 + 0.3 * Math.sin(this.elapsed * 0.005);
+
+    this.render();
+  }
+
+  // ── Render ─────────────────────────────────────
+  render() {
+    this.padGfx.clear();
+    this.fxGfx.clear();
+    this.entGfx.clear();
+    const pg = this.padGfx, fx = this.fxGfx, eg = this.entGfx;
+
+    // Trail
+    for (const t of this.trail) {
+      fx.fillStyle(0x9933ff, t.alpha * 0.42);
+      fx.fillCircle(t.x, t.y, t.r);
+    }
+
+    // Ripples
+    for (const rp of this.ripples) {
+      fx.lineStyle(1.8, rp.col, rp.alpha * 0.75);
+      fx.strokeCircle(rp.x, rp.y, rp.r);
+      fx.lineStyle(0.7, rp.col, rp.alpha * 0.32);
+      fx.strokeCircle(rp.x, rp.y, rp.r * 0.52);
+    }
+
+    // Particles
+    for (const p of this.particles) {
+      fx.fillStyle(p.col, Math.max(0, Math.min(p.life, 1)));
+      fx.fillCircle(p.x, p.y, p.r);
+    }
+
+    // Pads
+    for (const pad of this.pads) this.renderPad(pg, pad);
+
+    // Predators
+    for (const pred of this.predators) this.renderPredator(eg, pred);
+
+    // Tadpole
+    this.renderTadpole(eg);
+  }
+
+  renderPad(g, pad) {
+    const spawnA = Math.min(pad.spawnA, 1);
+    const lifeA  = Phaser.Math.Clamp(pad.life / 2000, 0, 1);
+    const alpha  = spawnA * lifeA;
+    if (alpha < 0.02) return;
+
+    const { x, y, R: baseR, wPhase, wFreq, pulseT } = pad;
+    const pulse = 0.88 + 0.12 * Math.sin(pulseT);
+    const R     = baseR * pulse;
+    const wo    = this.waveT;
+
+    // Glow
+    g.fillStyle(0x6600cc, 0.06 * alpha);
+    g.fillCircle(x, y, R * 2.1);
+    g.fillStyle(0x9933ff, 0.05 * alpha);
+    g.fillCircle(x, y, R * 1.45);
+
+    // 3 wavy rings
+    const cols   = [0xd966ff, 0xff4dca, 0x9933ff];
+    const alphas = [0.58, 0.40, 0.24];
+    for (let ri = 0; ri < 3; ri++) {
+      const rr  = R * (0.27 + 0.73 * (ri / 2));
+      g.lineStyle(1.8 - ri * 0.42, cols[ri], alphas[ri] * alpha);
+      const SEG = 44;
+      g.beginPath();
+      for (let s = 0; s <= SEG; s++) {
+        const ang  = (s / SEG) * Math.PI * 2;
+        const wave = Math.sin(ang * wFreq * 4 + wo * 3.5 + wPhase) * 4.5;
+        const cx   = x + (rr + wave) * Math.cos(ang);
+        const cy   = y + (rr + wave) * Math.sin(ang);
+        s === 0 ? g.moveTo(cx, cy) : g.lineTo(cx, cy);
+      }
+      g.closePath();
+      g.strokePath();
+    }
+
+    // Centre
+    g.fillStyle(0xd966ff, 0.45 * alpha);
+    g.fillCircle(x, y, 5.5);
+    g.fillStyle(0xffffff, 0.75 * alpha);
+    g.fillCircle(x, y, 2.5);
+
+    // Life arc
+    const frac = pad.life / pad.maxLife;
+    if (frac < 0.99) {
+      const arcCol = frac > 0.38 ? 0xb44dff : 0xff3366;
+      g.lineStyle(2, arcCol, 0.68 * alpha);
+      g.beginPath();
+      g.arc(x, y, R + 8, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2, false);
+      g.strokePath();
+    }
+  }
+
+  renderPredator(g, pred) {
+    const { x, y, R: baseR, phase, pulseT } = pred;
+    const pulse = 0.88 + 0.12 * Math.sin(pulseT);
+    const R     = baseR * pulse;
+
+    // Aura layers
+    g.fillStyle(0xff8800, 0.04); g.fillCircle(x, y, R * 2.8);
+    g.fillStyle(0xffaa33, 0.07); g.fillCircle(x, y, R * 1.8);
+    g.fillStyle(0xffcc44, 0.16); g.fillCircle(x, y, R);
+
+    // Hot core
+    g.fillStyle(0xff9900, 0.55); g.fillCircle(x, y, R * 0.6);
+    g.fillStyle(0xffffff, 0.92); g.fillCircle(x, y, R * 0.36);
+
+    // Rays
+    for (let s = 0; s < 8; s++) {
+      const ang = (s / 8) * Math.PI * 2 + phase;
+      const len = R * (1.35 + 0.35 * Math.sin(phase * 2 + s * 1.4));
+      g.lineStyle(1.3, 0xffcc44, 0.52);
+      g.lineBetween(x + Math.cos(ang)*R*0.52, y + Math.sin(ang)*R*0.52,
+                    x + Math.cos(ang)*len,     y + Math.sin(ang)*len);
+    }
+
+    // Eye
+    const ex = x + Math.cos(phase * 0.88) * R * 0.22;
+    const ey = y + Math.sin(phase * 0.88) * R * 0.22;
+    g.fillStyle(0x1a0800, 1);   g.fillCircle(ex, ey, R * 0.20);
+    g.fillStyle(0xff4400, 0.65); g.fillCircle(ex, ey, R * 0.10);
+  }
+
+  renderTadpole(g) {
+    const x    = this.tadX, y = this.tadY, rot = this.tadRot;
+    const glow = this.tadGlow, flash = this.qFlash;
+
+    // Outer glow
+    g.fillStyle(0x9933ff, 0.07 + flash * 0.12);
+    g.fillCircle(x, y, 30 + flash * 8);
+    g.fillStyle(0xd966ff, 0.04 + flash * 0.06);
+    g.fillCircle(x, y, 22);
+
+    const cos = Math.cos(rot), sin = Math.sin(rot);
+    const rp  = (px, py) => ({ x: x + px*cos - py*sin, y: y + px*sin + py*cos });
+
+    // Wavy tail
+    const TAIL = 25, SEGS = 10;
+    for (let s = 0; s < SEGS - 1; s++) {
+      const t0  = s / (SEGS-1), t1 = (s+1) / (SEGS-1);
+      const w0  = Math.sin(this.elapsed * 0.009 + t0 * Math.PI * 2.4) * 6 * t0;
+      const w1  = Math.sin(this.elapsed * 0.009 + t1 * Math.PI * 2.4) * 6 * t1;
+      const p0  = rp(-TAIL * t0, w0);
+      const p1  = rp(-TAIL * t1, w1);
+      const col = t0 < 0.5 ? 0xd966ff : 0x9933ff;
+      g.lineStyle((1 - t0) * 2.8 + 0.4, col, (1 - t0) * 0.78 * glow);
+      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+    }
+
+    // Body
+    const bCol = flash > 0.25 ? 0xffffff : 0xd966ff;
+    g.fillStyle(0x6600aa, 0.6 * glow); g.fillCircle(x, y, 13);
+    g.fillStyle(bCol, 0.9 * glow);     g.fillCircle(x, y, 10);
+    g.lineStyle(1.5, 0xff4dca, 0.5 * glow);
+    g.strokeCircle(x, y, 11);
+
+    // Highlight
+    const hp = rp(-3.5, -3.5);
+    g.fillStyle(0xffffff, 0.55); g.fillCircle(hp.x, hp.y, 3);
+
+    // Eye
+    const ep = rp(5, -3);
+    g.fillStyle(0x1a002a, 1);   g.fillCircle(ep.x, ep.y, 2.8);
+    g.fillStyle(0xffffff, 0.9); g.fillCircle(ep.x + 0.6, ep.y - 0.6, 1.1);
+
+    // Quantum orbit dots during leap
+    if (this.leaping) {
+      for (let i = 0; i < 3; i++) {
+        const ang  = this.elapsed * 0.012 + i * (Math.PI * 2 / 3);
+        const dist = 17 + Math.sin(this.elapsed * 0.016 + i) * 4;
+        g.fillStyle(0xff4dca, 0.65 * flash);
+        g.fillCircle(x + Math.cos(ang)*dist, y + Math.sin(ang)*dist, 2.8);
+      }
+    }
+  }
+
+  // ── Death ──────────────────────────────────────
+  die() {
+    if (!this.alive) return;
+    this.alive = false;
+
+    for (let i = 0; i < 6; i++) {
+      this.time.delayedCall(i * 75, () => {
+        this.ripple(this.tadX, this.tadY, 0xff3366, 72 + i * 18, 2.8);
+        this.burst(this.tadX, this.tadY, 0xff3366, 7);
+      });
+    }
+
+    const coins = Math.floor(GS.score * GS.multiplier);
+    if (GS.score > GS.best) {
+      GS.best = GS.score;
+      localStorage.setItem('qte_best', GS.best);
+    }
+    const total = parseInt(localStorage.getItem('qte_total') || '0') + coins;
+    localStorage.setItem('qte_total', total);
+
+    this.time.delayedCall(750, () => showGameOver(coins));
+  }
+
+  easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+}
+
+// ═══════════════════════════════════════════════════════
+//  PLAY.FUN / OPEN GAME PROTOCOL (OGP) SDK
+//  Handles iframe embedding, score reporting, player info,
+//  and the full game lifecycle expected by the platform.
+// ═══════════════════════════════════════════════════════
+
+const OGP_KEY = document.getElementById('ogp-key-meta')
+  ? document.getElementById('ogp-key-meta').getAttribute('content')
+  : '955b3319-da54-4f51-b86f-4727ab509997';
+
+const OGP_ORIGIN = 'https://play.fun';   // trusted parent origin
+const OGP_ORIGIN_ALT = 'https://opengameprotocol.com';
+
+// ── Lightweight OGP bridge (works whether the CDN sdk.js loaded or not) ──────
+const OGP = (() => {
+  let _playerInfo  = null;   // populated when parent sends player data
+  let _sessionId   = null;
+  let _ready       = false;
+  let _inIframe    = (window.self !== window.top);
+
+  // Send a typed message to the parent (play.fun shell)
+  function send(type, payload = {}) {
+    if (!_inIframe) { console.log('[OGP →]', type, payload); return; }
+    try {
+      window.parent.postMessage({ type, gameKey: OGP_KEY, ...payload }, '*');
+    } catch(e) { console.warn('[OGP] postMessage failed', e); }
+  }
+
+  // Listen for messages from the parent shell
+  window.addEventListener('message', (ev) => {
+    // Accept messages from play.fun, opengameprotocol.com, or same origin
+    const ok = !ev.origin
+      || ev.origin === OGP_ORIGIN
+      || ev.origin === OGP_ORIGIN_ALT
+      || ev.origin === window.location.origin
+      || ev.origin === 'null'; // file:// dev
+    if (!ok) return;
+
+    const { type, data } = ev.data || {};
+    switch (type) {
+      case 'ogp:init':
+      case 'playfun:init':
+        _sessionId  = data?.sessionId || null;
+        _playerInfo = data?.player    || null;
+        console.log('[OGP] Init received', data);
+        sendReady();
+        break;
+
+      case 'ogp:playerInfo':
+      case 'playfun:playerInfo':
+        _playerInfo = data || null;
+        updatePlayerBadge();
+        break;
+
+      case 'ogp:pause':
+        // Parent requests pause (e.g. wallet modal open)
+        if (window._phaserGame) try { window._phaserGame.scene.pause('PondScene'); } catch(e){}
+        break;
+
+      case 'ogp:resume':
+        if (window._phaserGame) try { window._phaserGame.scene.resume('PondScene'); } catch(e){}
+        break;
+
+      default: break;
+    }
+  });
+
+  function sendReady() {
+    if (_ready) return;
+    _ready = true;
+    send('ogp:gameReady', {
+      gameName:    'Quantum Tadpole Echo',
+      gameKey:     OGP_KEY,
+      version:     '1.0.0',
+      sessionId:   _sessionId,
+    });
+    console.log('[OGP] gameReady sent');
+  }
+
+  function updatePlayerBadge() {
+    if (!_playerInfo) return;
+    const wallet = _playerInfo.wallet || _playerInfo.address || '';
+    if (wallet) {
+      const short = wallet.slice(0,4) + '…' + wallet.slice(-4);
+      const el = document.getElementById('player-badge');
+      if (el) { el.textContent = short; el.style.display = 'block'; }
+    }
+  }
+
+  // ── Public API ────────────────────────────────────────
+  return {
+    // Called when player presses Play
+    onGameStart() {
+      send('ogp:gameStarted', {
+        sessionId: _sessionId,
+        timestamp: Date.now(),
+      });
+    },
+
+    // Called every score update (throttled to avoid spam)
+    onScoreUpdate(score, multiplier) {
+      send('ogp:scoreUpdate', {
+        score,
+        multiplier,
+        playcoins: Math.floor(score * multiplier),
+        sessionId: _sessionId,
+      });
+    },
+
+    // Called on game over — this is the canonical score submission
+    onGameOver(score, multiplier, bestScore) {
+      const playcoins = Math.floor(score * multiplier);
+      send('ogp:gameOver', {
+        score,
+        multiplier,
+        playcoins,
+        bestScore,
+        sessionId:  _sessionId,
+        timestamp:  Date.now(),
+      });
+      // Also emit the legacy submitScore format used by older OGP shells
+      send('ogp:submitScore', {
+        value:     score,
+        playcoins,
+        sessionId: _sessionId,
+      });
+      console.log('[OGP] gameOver → score:', score, 'playcoins:', playcoins);
+    },
+
+    // Announce page is loaded and ready
+    announcePage() {
+      // If already inside iframe, parent will send ogp:init; also self-init
+      sendReady();
+    },
+
+    getPlayerInfo() { return _playerInfo; },
+    isEmbedded()    { return _inIframe;   },
+  };
+})();
+
+// Announce as soon as DOM is stable
+OGP.announcePage();
+
+// Throttled score update (max once per 2 s while playing)
+let _lastScoreSent = 0;
+function maybeSendScoreUpdate() {
+  const now = Date.now();
+  if (now - _lastScoreSent < 2000) return;
+  _lastScoreSent = now;
+  OGP.onScoreUpdate(GS.score, GS.multiplier);
+}
+
+// ── Inject player-badge element into HUD ──────────────────────────────────────
+(function injectPlayerBadge() {
+  const badge = document.createElement('div');
+  badge.id = 'player-badge';
+  badge.style.cssText = [
+    'display:none',
+    'position:absolute',
+    'bottom:52px',
+    'right:18px',
+    'font-family:Orbitron,monospace',
+    'font-size:9px',
+    'letter-spacing:1px',
+    'color:rgba(200,140,255,0.55)',
+    'pointer-events:none',
+    'z-index:11',
+  ].join(';');
+  document.getElementById('ui-overlay').appendChild(badge);
+})();
+
+// ═══════════════════════════════════════════════════════
+//  BOOTSTRAP — fresh Phaser instance every game
+// ═══════════════════════════════════════════════════════
+let game = null;
+
+function makeConfig() {
+  return {
+    type:            Phaser.CANVAS,
+    canvas:          document.getElementById('game-canvas'),
+    width:           480,
+    height:          720,
+    backgroundColor: '#04000f',
+    scene:           PondScene,
+    parent:          document.getElementById('game-container'),
+    disableContextMenu: true,
+    scale: { mode: Phaser.Scale.NONE },
+  };
+}
+
+function startGame() {
+  document.getElementById('title-screen').classList.add('hidden');
+  document.getElementById('gameover-screen').classList.add('hidden');
+  document.getElementById('ripple-hint').style.display = 'block';
+
+  // Notify play.fun shell that a session started
+  OGP.onGameStart();
+
+  if (game) {
+    try { game.destroy(true); } catch(e) {}
+    game = null;
+  }
+
+  setTimeout(() => {
+    game = new Phaser.Game(makeConfig());
+    window._phaserGame = game; // expose for OGP pause/resume
+  }, 60);
+}
+
+function showGameOver(coins) {
+  document.getElementById('final-score').textContent = GS.score;
+  document.getElementById('final-coins').textContent = coins;
+  document.getElementById('final-best').textContent  = GS.best;
+  document.getElementById('coin-formula').textContent =
+    GS.score + ' x ' + GS.multiplier.toFixed(1) + ' = ' + coins + ' playcoins';
+  document.getElementById('gameover-screen').classList.remove('hidden');
+  document.getElementById('ripple-hint').style.display = 'none';
+
+  // Submit score to play.fun / OGP
+  OGP.onGameOver(GS.score, GS.multiplier, GS.best);
+}
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('retry-btn').addEventListener('click', startGame);
+
+// ── OGP Keepalive ping (every 5 s while page is visible) ─────────────────────
+setInterval(() => {
+  if (document.visibilityState === 'visible') {
+    OGP.onScoreUpdate(GS.score, GS.multiplier);
+  }
+}, 5000);
+
+// ── Auto-pause / resume on visibility change ──────────────────────────────────
+document.addEventListener('visibilitychange', () => {
+  if (!window._phaserGame) return;
+  try {
+    if (document.hidden) {
+      window._phaserGame.scene.pause('PondScene');
+    } else {
+      window._phaserGame.scene.resume('PondScene');
+    }
+  } catch(e) {}
+});
+
+// ── Leaderboard overlay (populated when OGP sends leaderboard data) ───────────
+(function buildLeaderboardOverlay() {
+  const overlay = document.createElement('div');
+  overlay.id = 'lb-overlay';
+  overlay.style.cssText = [
+    'display:none',
+    'position:absolute',
+    'inset:0',
+    'z-index:30',
+    'background:rgba(4,0,15,0.96)',
+    'backdrop-filter:blur(8px)',
+    'flex-direction:column',
+    'align-items:center',
+    'justify-content:center',
+    'pointer-events:all',
+  ].join(';');
+
+  overlay.innerHTML = `
+    <div style="font-family:Orbitron,monospace;font-size:10px;letter-spacing:5px;
+      color:rgba(180,80,255,0.5);margin-bottom:8px;text-transform:uppercase">
+      play.fun · Global
+    </div>
+    <div style="font-family:Orbitron,monospace;font-size:26px;font-weight:900;
+      color:#fff;text-shadow:0 0 25px rgba(180,80,255,0.7);margin-bottom:24px">
+      LEADERBOARD
+    </div>
+    <div id="lb-rows" style="width:320px;display:flex;flex-direction:column;gap:6px;
+      max-height:380px;overflow-y:auto;margin-bottom:28px"></div>
+    <button class="play-btn" id="lb-close-btn"
+      style="font-size:11px;padding:12px 36px;letter-spacing:3px">
+      CLOSE
+    </button>`;
+
+  document.getElementById('game-container').appendChild(overlay);
+
+  document.getElementById('lb-close-btn').addEventListener('click', () => {
+    overlay.style.display = 'none';
+  });
+
+  // Expose so OGP message handler can populate it
+  window._showLeaderboard = function(entries) {
+    const rows = document.getElementById('lb-rows');
+    rows.innerHTML = '';
+    entries.forEach((e, i) => {
+      const isMe = e.isCurrentPlayer;
+      const row  = document.createElement('div');
+      row.style.cssText = [
+        'display:flex',
+        'align-items:center',
+        'gap:10px',
+        'padding:8px 12px',
+        'border-radius:3px',
+        'background:' + (isMe ? 'rgba(180,80,255,0.12)' : 'rgba(255,255,255,0.03)'),
+        'border:1px solid ' + (isMe ? 'rgba(180,80,255,0.3)' : 'rgba(255,255,255,0.05)'),
+      ].join(';');
+
+      const rank   = document.createElement('span');
+      rank.style.cssText = 'font-family:Orbitron,monospace;font-size:11px;font-weight:900;' +
+        'color:' + (i === 0 ? '#ffdc5e' : i === 1 ? '#c0c0c0' : i === 2 ? '#cd7f32' : 'rgba(200,160,255,0.45)') +
+        ';width:24px;text-align:center';
+      rank.textContent = '#' + (i + 1);
+
+      const name   = document.createElement('span');
+      name.style.cssText = 'font-family:Share Tech Mono,monospace;font-size:12px;' +
+        'color:' + (isMe ? '#d966ff' : 'rgba(255,255,255,0.7)') + ';flex:1';
+      const w = e.wallet || e.address || e.name || '???';
+      name.textContent = w.length > 12 ? w.slice(0,4)+'…'+w.slice(-4) : w;
+
+      const score  = document.createElement('span');
+      score.style.cssText = 'font-family:Orbitron,monospace;font-size:12px;font-weight:700;' +
+        'color:' + (isMe ? '#d966ff' : 'rgba(200,160,255,0.7)');
+      score.textContent = (e.score || 0).toLocaleString();
+
+      const coins  = document.createElement('span');
+      coins.style.cssText = 'font-family:Orbitron,monospace;font-size:11px;color:#ffdc5e;min-width:54px;text-align:right';
+      coins.textContent = '⬡ ' + (e.playcoins || 0).toLocaleString();
+
+      row.appendChild(rank); row.appendChild(name);
+      row.appendChild(score); row.appendChild(coins);
+      rows.appendChild(row);
+    });
+    overlay.style.display = 'flex';
+  };
+})();
+
+// Wire leaderboard message from parent into overlay
+window.addEventListener('message', (ev) => {
+  const { type, data } = ev.data || {};
+  if (type === 'ogp:leaderboard' && Array.isArray(data?.entries)) {
+    if (window._showLeaderboard) window._showLeaderboard(data.entries);
+  }
+});
+
+
+</script>
+</body>
+</html>
